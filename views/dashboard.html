@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      color: #333;
+    }
+
+    /* Navbar */
+    nav {
+      background: #2563eb;
+      color: white;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    nav h1 {
+      font-size: 1.5rem;
+    }
+    nav button {
+      background: #dc2626;
+      border: none;
+      padding: 0.5rem 1rem;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    nav button:hover {
+      background: #b91c1c;
+    }
+
+    main {
+      padding: 2rem;
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    /* Stats cards */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .card h2 {
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+    }
+    .card p {
+      font-size: 2rem;
+      font-weight: bold;
+    }
+    #pendingCount { color: #2563eb; }
+    #completedCount { color: #16a34a; }
+
+    /* Forms */
+    .form-container {
+      background: white;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .form-container h2 {
+      margin-bottom: 1rem;
+    }
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    form input, form select, form button {
+      padding: 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 0.9rem;
+    }
+    form button {
+      grid-column: 1 / -1;
+      background: #2563eb;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    form button:hover {
+      background: #1e40af;
+    }
+
+    /* Task List */
+    .task-container {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .task-container h2 {
+      margin-bottom: 1rem;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      background: #f9fafb;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #e5e7eb;
+    }
+    li h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    li p {
+      margin: 0.2rem 0;
+      font-size: 0.85rem;
+      color: #555;
+    }
+    li .actions button {
+      margin-left: 0.5rem;
+      padding: 0.4rem 0.8rem;
+      border: none;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .edit { background: #facc15; color: #000; }
+    .edit:hover { background: #eab308; }
+    .complete { background: #16a34a; color: white; }
+    .complete:hover { background: #15803d; }
+    .delete { background: #dc2626; color: white; }
+    .delete:hover { background: #b91c1c; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav>
+    <h1>Task Dashboard</h1>
+    <button onclick="logout()">Logout</button>
+  </nav>
+
+  <main>
+    <!-- Stats -->
+    <div class="stats">
+      <div class="card">
+        <h2>Pending Tasks</h2>
+        <p id="pendingCount">0</p>
+      </div>
+      <div class="card">
+        <h2>Completed Tasks</h2>
+        <p id="completedCount">0</p>
+      </div>
+    </div>
+
+    <!-- Add Task -->
+    <div class="form-container">
+      <h2>Add Task</h2>
+      <form id="taskForm">
+        <input type="text" id="title" placeholder="Title" required />
+        <input type="text" id="description" placeholder="Description" />
+        <input type="date" id="dueDate" />
+        <select id="priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button type="submit">Add Task</button>
+      </form>
+    </div>
+
+    <!-- Task List -->
+    <div class="task-container">
+      <h2>My Tasks</h2>
+      <ul id="taskList"></ul>
+    </div>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("token");
+    if (!token) window.location.href = "login.html";
+
+    const API_URL = "http://localhost:5000/api/tasks";
+
+    async function loadTasks() {
+      try {
+        const [tasksRes, countRes] = await Promise.all([
+          fetch(API_URL + "/tasks", { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(API_URL + "/count", { headers: { Authorization: `Bearer ${token}` } })
+        ]);
+
+        const tasks = await tasksRes.json();
+        const { pending, completed } = await countRes.json();
+
+        document.getElementById("pendingCount").innerText = pending;
+        document.getElementById("completedCount").innerText = completed;
+
+        const taskList = document.getElementById("taskList");
+        taskList.innerHTML = "";
+
+        tasks.forEach(task => {
+          const li = document.createElement("li");
+
+          li.innerHTML = `
+            <div>
+              <h3>${task.title}</h3>
+              <p>${task.description || ""}</p>
+              <p>Due: ${task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "N/A"} | Priority: ${task.priority}</p>
+            </div>
+            <div class="actions">
+              <button class="edit" onclick="editTask('${task._id}', '${task.title}', '${task.description}', '${task.dueDate || ""}', '${task.priority}')">Edit</button>
+              <button class="complete" onclick="markCompleted('${task._id}')">Complete</button>
+              <button class="delete" onclick="deleteTask('${task._id}')">Delete</button>
+            </div>
+          `;
+          taskList.appendChild(li);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Add Task
+    document.getElementById("taskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("title").value;
+      const description = document.getElementById("description").value;
+      const dueDate = document.getElementById("dueDate").value;
+      const priority = document.getElementById("priority").value;
+
+      const res = await fetch(API_URL + "/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title, description, dueDate, priority })
+      });
+
+      if (res.ok) {
+        document.getElementById("taskForm").reset();
+        loadTasks();
+      } else {
+        alert("Error adding task");
+      }
+    });
+
+    async function editTask(id, title, description, dueDate, priority) {
+      const newTitle = prompt("Edit Title:", title);
+      if (!newTitle) return;
+
+      await fetch(API_URL + "/edit/" + id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: newTitle, description, dueDate, priority })
+      });
+      loadTasks();
+    }
+
+    async function markCompleted(id) {
+      await fetch(API_URL + "/status/" + id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status: "completed" })
+      });
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      await fetch(API_URL + "/" + id, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      loadTasks();
+    }
+
+    function logout() {
+      localStorage.removeItem("token");
+      window.location.href = "login.html";
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>
